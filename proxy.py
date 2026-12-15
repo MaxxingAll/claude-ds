@@ -158,8 +158,19 @@ def clean_nested(node, late_tools):
     fallback when an API refuses inline tools); other unsupported blocks dropped. Returns blocks dropped."""
     dropped = 0
     if isinstance(node, dict):
-        for k, v in node.items():
-            if k != "input":  # a tool_use's arguments are the model's data, not content blocks
+        for k, v in list(node.items()):
+            if k == "input":  # a tool_use's arguments are the model's data, not content blocks
+                continue
+            if isinstance(v, dict) and v.get("type") == "tool_definition":
+                # held as a single value, e.g. inside a `tool_addition` block (seen 2026-12-15)
+                tool = tool_from_definition(v)
+                if tool:
+                    late_tools.append(tool)
+                    node[k] = {"type": "tool_reference", "tool_name": tool["name"]}
+                else:
+                    del node[k]
+                    dropped += 1
+            else:
                 dropped += clean_nested(v, late_tools)
     elif isinstance(node, list):
         i = 0
@@ -503,6 +514,7 @@ def shape(obj):
                 continue
             inner = [k + "(" + ",".join(types(v)) + ")" for k, v in b.items() if isinstance(v, list) and v
                      and isinstance(v[0], dict)]
+            inner += [k + "=" + ",".join(types([v])) for k, v in b.items() if isinstance(v, dict) and "type" in v]
             out.append(str(b.get("type")) + ("{" + ";".join(inner) + "}" if inner else ""))
         return out
     msgs = obj.get("messages") or []
