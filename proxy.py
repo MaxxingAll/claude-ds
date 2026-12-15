@@ -177,7 +177,16 @@ def clean_nested(node, late_tools):
         while i < len(node):
             b = node[i]
             t = b.get("type") if isinstance(b, dict) else None
-            if t == "tool_definition":
+            if t == "tool_addition":
+                # announces a late tool; DeepSeek rejects it in every form tried (2026-12-15: inner tool_definition
+                # -> 422 unknown variant; inner tool_reference -> 422 missing `name`). The tool moves to tools[].
+                for v in b.values():
+                    if isinstance(v, dict) and v.get("type") == "tool_definition":
+                        tool = tool_from_definition(v)
+                        if tool:
+                            late_tools.append(tool)
+                del node[i]
+            elif t == "tool_definition":
                 tool = tool_from_definition(b)
                 if tool:
                     late_tools.append(tool)
