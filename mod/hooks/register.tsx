@@ -10,12 +10,12 @@ const source = atom({ plugin: 'ds-model', key: 'source' } as const, '' as DsMode
 const BLUE = '#4D6BFE'
 const IDENTITY_MARK = '[claude-ds identity]'
 
-// An original whale in block characters (4 rows, like the Claude mascot).
+// Whale in block characters, 3 rows like the Claude mascot (10 columns; the user's 8×30 design
+// redrawn by hand at 20×6 pixels: open mouth, jaw, fin cut, forked tail; no eye, 2026-12-15).
 const WHALE = [
-  '   ▝▖▗▘        ',
-  ' ▗▟████▙▄▖   ▗▖',
-  '▐█▘██████▙▄▄▟▘ ',
-  ' ▝▀▀▀▀▀▀▀▀▀▘   ',
+  ' ▄██▙  ▜▄▛',
+  '▟▘ ▀█▙▗█▘ ',
+  '▝▙▄▄▄███  ',
 ]
 
 const isDs = (m: string) => m.toLowerCase().startsWith('deepseek')
