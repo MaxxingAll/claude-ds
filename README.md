@@ -48,6 +48,9 @@ Undo: remove those `env` and `hooks` entries; if a tunnel was left open, set `AN
 
 ## Notes
 
+- The proxy stops itself once no running session is on DeepSeek and nothing has used it for 60 s; the next
+  DeepSeek pick starts it again (about 1 s).
+
 - Remote Control is off while the tunnel is open (Claude Code disables it for a non-Anthropic API address).
 - The first DeepSeek request of a session sends Claude Code's full system prompt and tools (~110K tokens,
   ≈ ¥0.11 off-peak); later requests mostly hit DeepSeek's cache.

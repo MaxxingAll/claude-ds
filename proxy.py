@@ -572,7 +572,8 @@ class Handler(BaseHTTPRequestHandler):
         return b""
 
     def route(self, method):
-        t0 = time.time()
+        global last_request
+        t0 = last_request = time.time()
         try:
             body = self.read_body()
             path = self.path
@@ -716,11 +717,46 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.flush()
 
 
+IDLE_EXIT = 60  # seconds without a request, with no session on DeepSeek, before the proxy stops
+last_request = time.time()
+
+
+def watchdog(srv):
+    """Stop the proxy once no live session is on DeepSeek and nothing used it for IDLE_EXIT seconds.
+    The final check runs under the hook's tunnel lock, which the hook also holds while it opens the tunnel,
+    so a DeepSeek switch either sees the port closed (and starts a new proxy) or keeps this one alive."""
+    sys.path.insert(0, HERE)
+    import hook  # noqa: PLC0415 - same folder; shares the tunnel state, lock and settings helpers
+    while True:
+        time.sleep(15)
+        try:
+            if time.time() - last_request < IDLE_EXIT:
+                continue
+            with hook.FileLock(hook.TUNNEL, timeout=10):
+                t = hook.tunnel_state()
+                hook.prune(t)  # sessions whose claude.exe is gone (closed without SessionEnd)
+                if t["sessions"]:
+                    continue
+                was_open = hook.base_url() == hook.PROXY_URL
+                hook.close_if_empty(t)
+                if was_open:
+                    continue  # running sessions follow the URL change within ~2.5 s; stop on a later round
+                if time.time() - last_request < IDLE_EXIT:
+                    continue
+                log(f"no session on DeepSeek and idle {IDLE_EXIT} s: stopping")
+                srv.shutdown()
+                srv.server_close()
+            return
+        except Exception as ex:  # noqa: BLE001 - keep serving; try again next round
+            log(f"watchdog: {type(ex).__name__}: {ex}")
+
+
 def main():
     srv = ThreadingHTTPServer(("127.0.0.1", PORT), Handler)
     srv.daemon_threads = True
     log(f"proxy started on 127.0.0.1:{PORT} pid={os.getpid()} key={'set' if deepseek_key() else 'MISSING'}")
     refresh_balance(force=True)
+    threading.Thread(target=watchdog, args=(srv,), daemon=True).start()
     try:
         srv.serve_forever()
     finally:
