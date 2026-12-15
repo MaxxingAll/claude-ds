@@ -8,3 +8,4 @@ tunnel.json
 __pycache__/
 # written by Claude Code when it loads the mod
 mod/.claude-plugin/types/
+mod/tsconfig.json
