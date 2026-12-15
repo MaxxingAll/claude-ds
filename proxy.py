@@ -145,6 +145,45 @@ def identity_text(model):
             f"are {name} by DeepSeek. Everything else in these instructions applies to you as written.")
 
 
+def tool_from_definition(b):
+    """The tool declared by an inline tool_definition block, as a tools[] entry, or None."""
+    for src in (b, b.get("tool"), b.get("definition"), b.get("tool_definition")):
+        if isinstance(src, dict) and src.get("name") and isinstance(src.get("input_schema"), dict):
+            return {k: v for k, v in src.items() if k in ("name", "description", "input_schema")}
+    return None
+
+
+def clean_nested(node, late_tools):
+    """Inside a message, at any depth: inline tool_definition -> tools[] + tool_reference (Claude Code's own
+    fallback when an API refuses inline tools); other unsupported blocks dropped. Returns blocks dropped."""
+    dropped = 0
+    if isinstance(node, dict):
+        for k, v in node.items():
+            if k != "input":  # a tool_use's arguments are the model's data, not content blocks
+                dropped += clean_nested(v, late_tools)
+    elif isinstance(node, list):
+        i = 0
+        while i < len(node):
+            b = node[i]
+            t = b.get("type") if isinstance(b, dict) else None
+            if t == "tool_definition":
+                tool = tool_from_definition(b)
+                if tool:
+                    late_tools.append(tool)
+                    node[i] = {"type": "tool_reference", "tool_name": tool["name"]}
+                    i += 1
+                else:
+                    del node[i]
+                    dropped += 1
+            elif t in UNSUPPORTED_BLOCKS and t != "redacted_thinking":
+                del node[i]
+                dropped += 1
+            else:
+                dropped += clean_nested(b, late_tools)
+                i += 1
+    return dropped
+
+
 def transform_for_deepseek(obj):
     """Make a Claude Code request acceptable to DeepSeek's Anthropic-compatible API. Returns notes."""
     notes = []
@@ -191,6 +230,17 @@ def transform_for_deepseek(obj):
         obj["thinking"] = {"type": "disabled"}
         thinking_on = False
         notes.append("thinking off (forced tool choice)")
+
+    late_tools = []
+    nested = clean_nested(obj.get("messages", []), late_tools)
+    if nested:
+        warn("block-nested", "dropped content blocks DeepSeek does not accept (inside messages)")
+    if late_tools:
+        have = {t.get("name") for t in obj.get("tools") or []}
+        add = [t for t in late_tools if t["name"] not in have]
+        if add:
+            obj["tools"] = (obj.get("tools") or []) + add
+        notes.append(f"{len(late_tools)} inline tool definitions moved to tools[]")
 
     converted = 0
     for msg in obj.get("messages", []):
