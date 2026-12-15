@@ -1,0 +1,10 @@
+# runtime state and logs (balance, session ids, request log)
+ds_stats.json
+tunnel.json
+*.log
+*.log.1
+*.tmp
+*.lock
+__pycache__/
+# written by Claude Code when it loads the mod
+mod/.claude-plugin/types/

@@ -1,0 +1,20 @@
+{
+  "_source": "DeepSeek zh-cn pricing page, read 2026-12-15. CNY per 1M tokens, OFF-PEAK prices; peak = x peak_multiplier. hit = input cache hit, miss = input cache miss, out = output. Chinese public holidays (all off-peak) are not modelled.",
+  "currency": "CNY",
+  "models": {
+    "deepseek-flash": {"hit": 0.02, "miss": 1.0, "out": 4.0},
+    "deepseek-v4-pro": {"hit": 0.15, "miss": 4.5, "out": 13.5}
+  },
+  "aliases": {
+    "deepseek-v4-flash": "deepseek-flash",
+    "deepseek-v4-flash-vision-exp": "deepseek-flash"
+  },
+  "peak_multiplier": 2,
+  "peak": {
+    "tz_offset_hours": 8,
+    "weekdays": [0, 1, 2, 3, 4],
+    "windows": [["09:00", "12:00"], ["14:00", "18:00"]]
+  },
+  "usd_to_cny": 7.1,
+  "_usd_to_cny": "Assumed rate, used only if the DeepSeek balance comes back in USD."
+}

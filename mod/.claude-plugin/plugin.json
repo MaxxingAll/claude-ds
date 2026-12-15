@@ -1,0 +1,6 @@
+{
+  "name": "ds-model",
+  "version": "0.1.0",
+  "description": "DeepSeek as one more model: whale header, model notice and DeepSeek identity while a DeepSeek model is active",
+  "types": "./types/index.d.ts"
+}
